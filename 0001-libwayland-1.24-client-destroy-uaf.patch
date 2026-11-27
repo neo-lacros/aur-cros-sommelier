@@ -1,0 +1,77 @@
+--- a/sommelier-display.cc
++++ b/sommelier-display.cc
+@@ -151,8 +151,52 @@
+   return WL_ITERATOR_CONTINUE;
+ }
+ 
++struct sl_display_client_destroy_listener {
++  struct wl_listener listener;
++};
++
++static enum wl_iterator_result sl_find_non_display_resource(
++    struct wl_resource* resource, void* user_data) {
++  if (wl_resource_get_id(resource) != 1) {
++    *static_cast<struct wl_resource**>(user_data) = resource;
++    return WL_ITERATOR_STOP;
++  }
++  return WL_ITERATOR_CONTINUE;
++}
++
++static void sl_display_client_destroy(struct wl_listener* listener,
++                                      void* data) {
++  struct wl_client* client = static_cast<struct wl_client*>(data);
++  struct sl_display_client_destroy_listener* destroy_listener =
++      wl_container_of(listener, destroy_listener, listener);
++
++  // Destroy all non-display resources before wl_client_destroy() frees object
++  // id 1 (wl_display). sl_set_display_implementation() replaces libwayland's
++  // internal display_resource destructor (which clears client->display_resource),
++  // so destroying id 1 while other objects remain triggers a use-after-free in
++  // libwayland >= 1.24 when emitting WL_DISPLAY_DELETE_ID for subsequent objects.
++  while (true) {
++    struct wl_resource* resource = nullptr;
++    wl_client_for_each_resource(client, sl_find_non_display_resource,
++                                &resource);
++    if (!resource) {
++      break;
++    }
++    wl_resource_destroy(resource);
++  }
++
++  wl_list_remove(&destroy_listener->listener.link);
++  delete destroy_listener;
++}
++
+ void sl_set_display_implementation(struct sl_context* ctx,
+                                    struct wl_client* client) {
+   // Find display resource and set implementation.
+   wl_client_for_each_resource(client, sl_set_implementation, ctx);
++
++  if (!wl_client_get_destroy_listener(client, sl_display_client_destroy)) {
++    auto* destroy_listener = new sl_display_client_destroy_listener();
++    destroy_listener->listener.notify = sl_display_client_destroy;
++    wl_client_add_destroy_listener(client, &destroy_listener->listener);
++  }
+ }
+--- a/sommelier.cc
++++ b/sommelier.cc
+@@ -4009,7 +4009,9 @@
+             strstr(arg, "--vm-identififer") == arg ||
+             strstr(arg, "--trace-system") == arg ||
+             strstr(arg, "--virtgpu-channel") == arg ||
+-            strstr(arg, "--enable-linux-dmabuf") == arg) {
++            strstr(arg, "--enable-linux-dmabuf") == arg ||
++            strstr(arg, "--noop-driver") == arg ||
++            strstr(arg, "--stable-scaling") == arg) {
+           args[i++] = arg;
+         }
+       }
+@@ -4468,7 +4470,7 @@
+     WaylandChannel* wayland_channel = nullptr;
+     if (!noop_driver) {
+       wayland_channel = sl_create_wayland_channel(use_virtgpu_channel);
+-      if (!wayland_channel) {
++      if (!wayland_channel && use_virtual_context) {
+         LOG(FATAL) << "failed to initialize wayland channel.";
+         return EXIT_FAILURE;
+       }

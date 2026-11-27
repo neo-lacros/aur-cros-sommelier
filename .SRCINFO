@@ -1,0 +1,40 @@
+pkgbase = cros-sommelier
+	pkgdesc = ChromiumOS nested Wayland compositor with X11 forwarding and aura-shell bridging
+	pkgver = 0.39
+	pkgrel = 1
+	url = https://chromium.googlesource.com/chromiumos/platform2/+/HEAD/vm_tools/sommelier
+	arch = x86_64
+	license = BSD-3-Clause
+	makedepends = git
+	makedepends = gtest
+	makedepends = meson
+	makedepends = ninja
+	makedepends = pkgconf
+	makedepends = python
+	makedepends = python-jinja
+	makedepends = wayland-protocols
+	depends = gcc-libs
+	depends = glibc
+	depends = libdrm
+	depends = libevdev
+	depends = libxcb
+	depends = libxkbcommon
+	depends = mesa
+	depends = pixman
+	depends = protobuf
+	depends = util-linux
+	depends = wayland
+	depends = xorg-xauth
+	depends = xorg-xwayland
+	options = !lto
+	backup = etc/sommelierrc
+	source = platform2::git+https://chromium.googlesource.com/chromiumos/platform2.git#branch=main
+	source = container-guest-tools::git+https://chromium.googlesource.com/chromiumos/containers/cros-container-guest-tools.git#branch=main
+	source = 0001-libwayland-1.24-client-destroy-uaf.patch
+	source = 0002-arch-systemd-user-units.patch
+	sha256sums = SKIP
+	sha256sums = SKIP
+	sha256sums = ce6667ea62aa2e62c3720b2f4f9b50eaeedc870be9a878b47c021f24f08571ff
+	sha256sums = c7081ff5c3186db5b22125073e3efea9677e382c9aa8f27b9175b47f8d2c6833
+
+pkgname = cros-sommelier
